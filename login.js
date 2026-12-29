@@ -113,6 +113,51 @@ const getUsers = async () => {
   return content.trim() ? JSON.parse(content) : [];
 };
 
+const handleCreateUser = async (event) => {
+  event.preventDefault();
+
+  if (newUserPassword.value !== confirmUserPassword.value) {
+    alert("Password doesn't match!");
+    return;
+  }
+
+  try {
+    const formData = new FormData(CreateUserForm);
+
+    const firstName = formData.get("firstName");
+    const lastName = formData.get("lastName");
+
+    const email = formData.get("email").trim().toLowerCase();
+
+    const newPassword = formData.get("newPassword");
+
+    const users = await getUsers();
+
+    const userExists = users.some((user) => user.email === email);
+
+    if (userExists) {
+      alert("User already exists!");
+      return;
+    }
+
+    const newUser = {
+      firstName,
+      lastName,
+      email,
+      newPassword,
+    };
+
+    await saveUser(newUser);
+
+    alert("User created successfully!");
+
+    CreateUserForm.reset();
+  } catch (error) {
+    console.error(error);
+    alert("Unable to create user.");
+  }
+};
+
 const handleUserLogin = async (event) => {
   event.preventDefault();
 
@@ -138,10 +183,6 @@ const handleUserLogin = async (event) => {
     console.error(error);
     alert("Unable to access user file.");
   }
-
-  console.log(users);
-
-  userFormLogin.reset();
 };
 
 const handleAdminLogin = (event) => {
