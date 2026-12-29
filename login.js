@@ -5,65 +5,139 @@ const CreateUserForm = document.getElementById("create_user_form_register");
 const newUserPassword = document.getElementById("new_password");
 const confirmUserPassword = document.getElementById("confirm_password");
 
+// Retrieve file handle
+const getFileHandle = async () => {
+  const db = await openDatabase();
+
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction("fileHandles", "readonly");
+
+    const request = transaction.objectStore("fileHandles").get("userFile");
+
+    request.onsuccess = () => {
+      db.close();
+      resolve(request.result);
+    };
+
+    request.onerror = () => {
+      db.close();
+      reject(request.error);
+    };
+  });
+};
+
 let fileHandle;
 
 const selectUserFile = async () => {
-  const files = await win;
+  const files = await window.showOpenFilePicker({
+    types: [
+      {
+        description: "Text Files",
+        accept: {
+          "text/plain": [".txt"],
+        },
+      },
+    ],
+  });
+
+  fileHandle = files[0];
+
+  await saveFileHandle(fileHandle);
+
+  console.log("User file selected and handle saved!");
 };
-const saveUser = async (user) => {
-  // Ask user to select user.txt
+
+const initializeUserFile = async () => {
+  fileHandle = await getFileHandle();
+
   if (!fileHandle) {
-    if (!window.showOpenFilePicker) {
-      alert("Your browser does not support File System Access API");
-      return;
-    }
-    fileHandle = await window
-      .showOpenFilePicker({
-        types: [
-          {
-            description: "Text Files",
-            accept: { "text/plain": [".txt"] },
-          },
-        ],
-      })
-      .then((files) => files[0]);
+    console.log("No user file connected yet.");
+    return;
   }
 
-  // Read existing data
+  const permission = await fileHandle.queryPermission({
+    mode: "readwrite",
+  });
+
+  console.log("File permission:", permission);
+};
+
+document.addEventListener("DOMContentLoaded", initializeUserFile);
+
+const ensureFileAccess = async () => {
+  if (!fileHandle) {
+    await selectUserFile();
+    return;
+  }
+
+  let permission = await fileHandle.queryPermission({
+    mode: "readwrite",
+  });
+
+  if (permission !== "granted") {
+    permission = await fileHandle.requestPermission({
+      mode: "readwrite",
+    });
+  }
+
+  if (permission !== "granted") {
+    throw new Error("File permission not granted!");
+  }
+};
+
+const saveUser = async (user) => {
+  await ensureFileAccess();
+
   const file = await fileHandle.getFile();
   const content = await file.text();
 
   const users = content.trim() ? JSON.parse(content) : [];
 
-  // Add new user
   users.push(user);
 
-  // Write updated data
   const writable = await fileHandle.createWritable();
+
   await writable.write(JSON.stringify(users, null, 2));
+
   await writable.close();
 
-  console.log("user saved successfully");
+  console.log("User saved successfully!");
 };
 
 const getUsers = async () => {
-  if (!fileHandle) return [];
+  await ensureFileAccess();
 
   const file = await fileHandle.getFile();
   const content = await file.text();
 
-  return JSON.parse(content);
+  return content.trim() ? JSON.parse(content) : [];
 };
 
 const handleUserLogin = async (event) => {
   event.preventDefault();
 
-  const formData = new FormData(userFormLogin);
-  const email = formData.get("email").trim().toLowerCase();
-  const password = formData.get("password");
-  console.log(email, password);
+  try {
+    const formData = new FormData(userFormLogin);
+    const email = formData.get("email").trim().toLowerCase();
+    const password = formData.get("password");
+    console.log(email, password);
 
-  const users = await getUsers();
+    const users = await getUsers();
+
+    const user = users.find(
+      (user) => user.email === email && user.newPassword === password,
+    );
+
+    if (!user) {
+      alert("Invalid email or password!");
+      return;
+    }
+
+    userFormLogin.reset();
+  } catch (error) {
+    console.error(error);
+    alert("Unable to access user file.");
+  }
 
   console.log(users);
 
