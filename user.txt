@@ -1,0 +1,9 @@
+[
+  {
+    "firstName": "Anshuman",
+    "lastName": "Gaikwad",
+    "email": "codeskills14@gmail.com",
+    "newPassword": "Anshuman@1419"
+  },
+
+]
